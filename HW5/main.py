@@ -26,22 +26,63 @@ def k_fold_split(df, k=1, total_splits=10):
     train_df = pd.concat([df[:start],df[end:]])
     return train_df, validation_df
  
-def train_classifier(df):
+def train_classifier(df, classes, alpha=1):
     #p(x_i|"republican"),p(x_i|"democrat")
-    classifier = {}
-    classifier["republican"] = {}
-    classifier["democrat"] = {}
-    for j in range(1,df.shape[1]):
-        classifier["republican"][j] = {}
-        classifier["democrat"][j] = {}
+    def build_default_classifier(classes):
+        classifier = {}
+        for party in ["republican", "democrat"]:
+            classifier[party] = {}
+            for j in range(1,df.shape[1]):
+                if classes == 2:
+                    classifier[party][j] = {
+                        "y": 0,
+                        "n": 0,
+                    }
+                elif classes == 3:
+                    classifier[party][j] = {
+                        "y": 0,
+                        "n": 0,
+                        "u": 0,
+                    }
+                else:
+                    raise Exception("incorrect number of classes")
+        return classifier
+    
+    classifier = build_default_classifier(classes)
     for i in range(df.shape[0]):
         for j in range(1,df.shape[1]):
             party = df.iloc[i,0]
-            if df.iloc[i,j] in classifier[party][j]:
-                classifier[party][j][df.iloc[i,j]] += 1
-            else:
-                classifier[party][j][df.iloc[i,j]] = 1
-    return classifier
+            classifier[party][j][df.iloc[i,j]] += 1
+    party_count = {}
+    for party in ["republican", "democrat"]:
+        party_count[party] = (df[0] == party).sum()
+        for j in range(1, df.shape[1]):
+            for c in list(classifier[party][j].keys()):
+                classifier[party][j][c] = (classifier[party][j][c]+alpha)/(party_count[party]+alpha*classes)
+    
+    for party in ["republican", "democrat"]:
+        party_count[party] /= df.shape[0]
+    
+    return classifier, party_count
+
+def infer_classifier(data, classifier, party_priors):
+    def get_log_probability_for_class(data, classifier, party_priors, party):
+        total_log_prob = np.log(party_priors[party])
+        for j in range(1,len(data)):
+            total_log_prob += np.log(classifier[party][j][data[j]])
+        return total_log_prob
+    republican_probability = get_log_probability_for_class(data, classifier, party_priors, "republican") 
+    democrat_probability = get_log_probability_for_class(data, classifier, party_priors, "democrat")
+    if republican_probability >= democrat_probability:
+        return "republican"
+    
+def eval_classifier(classifier, party_priors, eval_df, dataset_name="validation"):
+    correct = 0
+    for i in range(eval_df.shape[0]):
+        prediction = infer_classifier(eval_df.iloc[i], classifier, party_priors)
+        if prediction == eval_df.iloc[i,0]:
+            correct += 1 
+    print(f"Accuracy for {dataset_name} dataset: ", correct/eval_df.shape[0])
 
 def threefold_solution():
     df = read_data()
@@ -53,11 +94,14 @@ def threefold_solution():
                     df.iloc[i,j] = "u"
         return df
     df = threefold_fill_empty(df)
-
+    print(df.shape)
     df_train, df_test = split_train_test(df)
     for k in range(1, 11):
         df_train, df_val = k_fold_split(df_train, k)
-        train_threefold_classifier(df_train)
+        print(df_train.shape)
+        classifier, party_totals = train_classifier(df_train, 3)
+        eval_classifier(classifier, party_totals, df_val)
+    # eval_classifier(df_test)
 
 def twofold_solution():
     df = read_data()    
@@ -81,6 +125,14 @@ def twofold_solution():
                         df.iloc[i,j] = list(entries.keys())[1]
         return df
     df = twofold_fill_empty(df)
+    
+    print(df.shape)
+    df_train, df_test = split_train_test(df)
+    for k in range(1, 11):
+        df_train, df_val = k_fold_split(df_train, k)
+        print(df_train.shape)
+        classifier, party_totals = train_classifier(df_train, 3)
+        eval_classifier(classifier, party_totals, df_val)
 
 if __name__ == "__main__":
     mode = int(input())
