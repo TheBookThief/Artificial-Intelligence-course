@@ -13,22 +13,36 @@ def split_data(df):
     republicans = df.loc[df[0] == 'republican']
     democrats = df.loc[df[0] == 'democrat']
     return republicans, democrats
-    
-def k_fold_split(df, k=1):
-    total_splits = 10
-    republicans, democrats = split_data(df)
 
-    def train_test_split(df, k):
-        start = (k-1)*len(df)//total_splits
-        end = k*len(df)//total_splits
-        test_df = df[start:end]
-        train_df = pd.concat([df[:start],df[end:]])
-        return train_df, test_df
+def split_train_test(df, train_ratio=0.8):
+    train_df = df[:int(train_ratio*len(df))]
+    test_df = df[int(train_ratio*len(df)):]
+    return train_df, test_df
 
-    train_republicans, test_republicans = train_test_split(republicans,k)
-    train_democrats, test_democrats = train_test_split(democrats,k)
-    return pd.concat([train_republicans,train_democrats]), pd.concat([test_republicans,test_democrats])
+def k_fold_split(df, k=1, total_splits=10):
+    start = (k-1)*len(df)//total_splits
+    end = k*len(df)//total_splits
+    validation_df = df[start:end]
+    train_df = pd.concat([df[:start],df[end:]])
+    return train_df, validation_df
  
+def train_classifier(df):
+    #p(x_i|"republican"),p(x_i|"democrat")
+    classifier = {}
+    classifier["republican"] = {}
+    classifier["democrat"] = {}
+    for j in range(1,df.shape[1]):
+        classifier["republican"][j] = {}
+        classifier["democrat"][j] = {}
+    for i in range(df.shape[0]):
+        for j in range(1,df.shape[1]):
+            party = df.iloc[i,0]
+            if df.iloc[i,j] in classifier[party][j]:
+                classifier[party][j][df.iloc[i,j]] += 1
+            else:
+                classifier[party][j][df.iloc[i,j]] = 1
+    return classifier
+
 def threefold_solution():
     df = read_data()
     print(df)
@@ -39,7 +53,11 @@ def threefold_solution():
                     df.iloc[i,j] = "u"
         return df
     df = threefold_fill_empty(df)
-    print(k_fold_split(df,1))
+
+    df_train, df_test = split_train_test(df)
+    for k in range(1, 11):
+        df_train, df_val = k_fold_split(df_train, k)
+        train_threefold_classifier(df_train)
 
 def twofold_solution():
     df = read_data()    
