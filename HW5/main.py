@@ -89,10 +89,22 @@ def eval_classifier(classifier, party_priors, eval_df, dataset_name="validation"
             correct += 1 
     print(f"Accuracy for {dataset_name} dataset: ", correct/eval_df.shape[0])
     return correct/eval_df.shape[0]
-    
+
+def solve_classification(df, classes):
+    df_train, df_test = split_data(df)
+
+    best_classifier = {}
+    best_accuracy = 0
+    for k in range(1, 11):
+        df_train, df_val = k_fold_split(df_train, k)
+        classifier, party_priors = train_classifier(df_train, classes)
+        accuracy = eval_classifier(classifier, party_priors, df_val)
+        if accuracy > best_accuracy:
+            best_classifier = classifier
+    eval_classifier(best_classifier, party_priors, df_test, "test")
+
 def threefold_solution():
     df = read_data()
-    print(df)
     def threefold_fill_empty(df):
         for i in range(df.shape[0]):
             for j in range(df.shape[1]):
@@ -100,18 +112,8 @@ def threefold_solution():
                     df.iloc[i,j] = "u"
         return df
     df = threefold_fill_empty(df)
-    df_train, df_test = split_data(df)
+    solve_classification(df, 3)
     
-    best_classifier = {}
-    best_accuracy = 0
-    for k in range(1, 11):
-        df_train, df_val = k_fold_split(df_train, k)
-        classifier, party_priors = train_classifier(df_train, 3)
-        accuracy = eval_classifier(classifier, party_priors, df_val)
-        if accuracy > best_accuracy:
-            best_classifier = classifier
-    eval_classifier(best_classifier, party_priors, df_test, "test")
-
 def twofold_solution():
     df = read_data()
     def twofold_fill_empty(df):
@@ -133,17 +135,7 @@ def twofold_solution():
                         df.iloc[i,j] = list(entries.keys())[1]
         return df
     df = twofold_fill_empty(df)
-    df_train, df_test = split_data(df)
-
-    best_classifier = {}
-    best_accuracy = 0
-    for k in range(1, 11):
-        df_fold_train, df_val = k_fold_split(df_train, k)
-        classifier, party_priors = train_classifier(df_fold_train, 3)
-        accuracy = eval_classifier(classifier, party_priors, df_val)
-        if accuracy > best_accuracy:
-            best_classifier = classifier
-    eval_classifier(best_classifier, party_priors, df_test, "test")
+    solve_classification(df, 2)
 
 if __name__ == "__main__":
     mode = int(input())
