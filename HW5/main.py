@@ -8,16 +8,19 @@ def read_data():
         na_values="?",
     )
 
-def split_data(df):
-    df = df.sample(frac=1, random_state=42)
-    republicans = df.loc[df[0] == 'republican']
-    democrats = df.loc[df[0] == 'democrat']
-    return republicans, democrats
-
 def split_train_test(df, train_ratio=0.8):
     train_df = df[:int(train_ratio*len(df))]
     test_df = df[int(train_ratio*len(df)):]
     return train_df, test_df
+
+def split_data(df):
+    df = df.sample(frac=1, random_state=42)
+    republicans = df.loc[df[0] == 'republican']
+    democrats = df.loc[df[0] == 'democrat']
+
+    train_republicans, test_republicans = split_train_test(republicans)
+    train_democrats, test_democrats = split_train_test(democrats)
+    return pd.concat([train_republicans, train_democrats]), pd.concat([test_republicans, test_democrats]) 
 
 def k_fold_split(df, k=1, total_splits=10):
     start = (k-1)*len(df)//total_splits
@@ -97,7 +100,7 @@ def threefold_solution():
                     df.iloc[i,j] = "u"
         return df
     df = threefold_fill_empty(df)
-    df_train, df_test = split_train_test(df)
+    df_train, df_test = split_data(df)
     
     best_classifier = {}
     best_accuracy = 0
@@ -130,13 +133,13 @@ def twofold_solution():
                         df.iloc[i,j] = list(entries.keys())[1]
         return df
     df = twofold_fill_empty(df)
-    df_train, df_test = split_train_test(df)
+    df_train, df_test = split_data(df)
 
     best_classifier = {}
     best_accuracy = 0
     for k in range(1, 11):
-        df_train, df_val = k_fold_split(df_train, k)
-        classifier, party_priors = train_classifier(df_train, 3)
+        df_fold_train, df_val = k_fold_split(df_train, k)
+        classifier, party_priors = train_classifier(df_fold_train, 3)
         accuracy = eval_classifier(classifier, party_priors, df_val)
         if accuracy > best_accuracy:
             best_classifier = classifier
